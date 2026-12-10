@@ -1,8 +1,8 @@
 # AGENTS.md — Guia para agentes no HXCF
 
 O HXCF é um aplicativo em Rust, para Windows e Linux, que mostra informações e configura o
-headset **HyperX Cloud Flight**: nível de bateria, volume, modo do LED e (experimental)
-habilitar/desabilitar a roda de volume (scroll).
+headset **HyperX Cloud Flight**: nível de bateria, volume e (experimental) habilitar/desabilitar
+a roda de volume (scroll). O modo do LED foi cancelado (ver `specs/004-led-mode`).
 
 A fonte da verdade é a constituição em
 [.specify/memory/constitution.md](.specify/memory/constitution.md). Este arquivo resume o
@@ -25,7 +25,7 @@ que ela exige no dia a dia. Em caso de conflito, a constituição vence.
 | `specs/001-device-connection` | Detecção e estado de conexão do headset | — |
 | `specs/002-battery-level` | Nível de bateria, carregamento e aviso de bateria baixa | 001 |
 | `specs/003-volume-control` | Volume, silenciar, sincronia com a roda | 001 |
-| `specs/004-led-mode` | Modo do LED (fixo, pulsando, desligado) | 001 |
+| `specs/004-led-mode` | Modo do LED — **cancelada** (headset não informa nem aceita o modo) | 001 |
 | `specs/005-scroll-toggle` | Habilitar/desabilitar a roda (experimental) | 001, 003 |
 
 ## Regras de código

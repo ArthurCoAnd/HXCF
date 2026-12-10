@@ -133,7 +133,7 @@ Se o sistema pedir menos movimento, as transições passam a ser instantâneas.
 ### 6.1 Janela
 
 - Janela compacta: largura **380px**, altura mínima **560px**, redimensionável só na vertical.
-- Uma coluna de cartões, nesta ordem: **Conexão → Bateria → Volume → LED → Scroll**.
+- Uma coluna de cartões, nesta ordem: **Conexão → Bateria → Volume → Scroll**.
 - Cabeçalho com o nome do aplicativo e o chip de conexão.
 
 ### 6.2 Chip de conexão (`specs/001`)
@@ -148,7 +148,7 @@ Pílula de vidro com ponto colorido e rótulo:
 | Sem permissão | `COR_ERRO` | "Sem permissão" + link "Como resolver" |
 | Ocupado | `COR_AVISO` | "Em uso por outro programa" |
 
-Sem conexão, os cartões de Volume, LED e Scroll ficam com opacidade de 40% e não respondem.
+Sem conexão, os cartões de Volume e Scroll ficam com opacidade de 40% e não respondem.
 
 ### 6.3 Cartão de bateria (`specs/002`)
 
@@ -170,11 +170,8 @@ Sem conexão, os cartões de Volume, LED e Scroll ficam com opacidade de 40% e n
 
 ### 6.5 Cartão de LED (`specs/004`)
 
-- Controle segmentado de vidro com três opções: **Fixo · Pulsando · Desligado**.
-- Opção ativa: fundo `VERMELHO_700` com texto `COR_SOBRE_PRIMARIA`.
-- Modo desconhecido: nenhuma opção ativa, legenda "Modo atual desconhecido".
-- Enquanto aguarda confirmação: indicador de progresso fino sob o controle. Em falha: legenda
-  em `COR_ERRO`, sem nova tentativa automática.
+- Cancelado: a feature 004 foi cancelada (ver `specs/004-led-mode/research.md`); não há cartão de
+  LED.
 
 ### 6.6 Cartão de scroll (`specs/005`)
 
@@ -199,7 +196,7 @@ Altura mínima de 36px e área de toque/clique mínima de 40×40px.
 
 - O aviso de bateria baixa usa a notificação nativa do sistema operacional, não um toast
   interno.
-- Toasts internos (confirmação/erro de LED, por exemplo) usam vidro elevado e somem após 4s.
+- Toasts internos usam vidro elevado e somem após 4s.
 
 ## 7. Fallback sem desfoque
 
@@ -227,4 +224,4 @@ O aplicativo nunca depende do desfoque para ser legível.
 
 Material Symbols Rounded, peso 400, 20px (24px no cabeçalho), cor `COR_TEXTO` ou
 `COR_PRIMARIA` quando ativos. Ícones de referência: `battery_*`, `bolt`, `volume_up`,
-`volume_off`, `lightbulb`, `mouse` (scroll), `link` / `link_off` (conexão).
+`volume_off`, `mouse` (scroll), `link` / `link_off` (conexão).
