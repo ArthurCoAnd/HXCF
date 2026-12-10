@@ -8,6 +8,15 @@
 
 **Input**: User description: "Permitir configurar o volume do HyperX Cloud Flight."
 
+## Clarifications
+
+### Session 2026-12-10
+
+- Q: Em quais estados de conexão (feature 001) o controle de volume deve ficar habilitado? → A: Somente quando o estado da feature 001 for "Conectado" e o dispositivo de áudio do Cloud Flight estiver disponível no sistema operacional.
+- Q: Como o estado "Silenciado" deve se comportar em relação ao mixer do sistema operacional e ao mover o controle deslizante? → A: Usar o mudo nativo do sistema operacional (sincronizado com outros programas); mover o controle para > 0% enquanto silenciado reativa automaticamente o áudio no novo nível; ajustar para 0% não ativa o mudo automaticamente.
+- Q: Ao arrastar o controle deslizante de volume, a mudança deve ser aplicada em tempo real durante o arraste ou somente ao soltar? → A: Em tempo real durante o arraste, com limitação de frequência e descarte de valores intermediários (sem fila), garantindo que o valor final ao soltar seja sempre aplicado.
+- Q: Como o aplicativo deve reagir quando a saída de áudio do headset estiver indisponível no sistema operacional ou quando uma alteração de volume falhar? → A: Manter os demais controles ativos; desabilitar apenas o controle de volume com aviso acionável quando a saída de áudio estiver indisponível; em falha de escrita, reverter a UI ao último estado conhecido, exibir erro acionável e nunca repetir a escrita automaticamente.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Ver e ajustar o volume do headset (Priority: P1)
@@ -44,6 +53,8 @@ confirmar que o volume voltou ao valor anterior.
 1. **Given** o volume em 60%, **When** o usuário silencia, **Then** o áudio para e o aplicativo
    mostra o estado "Silenciado".
 2. **Given** o áudio silenciado, **When** o usuário reativa, **Then** o volume volta a 60%.
+3. **Given** o áudio silenciado, **When** o usuário move o controle deslizante para 35%, **Then**
+   o áudio é reativado automaticamente em 35%.
 
 ---
 
@@ -69,33 +80,54 @@ mudar na mesma direção.
 
 - O headset é desligado enquanto o usuário arrasta o controle: o controle fica desabilitado e
   nenhuma mudança é aplicada.
-- O usuário move o controle muito rápido: apenas o valor final precisa ser aplicado, sem fila
-  de mudanças atrasadas.
+- O usuário move o controle muito rápido: as mudanças são aplicadas em tempo real durante o
+  arraste com limitação de frequência, descartando valores intermediários (sem fila de mudanças
+  atrasadas) e garantindo que o valor final ao soltar seja sempre aplicado.
 - O volume é alterado por outro programa (ex.: mixer do sistema): o aplicativo reflete o novo
   valor.
 - O scroll/roda do headset está desabilitado (feature 005): o ajuste pelo aplicativo continua
   funcionando.
+- A saída de áudio do headset está desabilitada ou indisponível no sistema operacional enquanto o
+  headset está "Conectado": apenas o controle de volume fica desabilitado com aviso acionável
+  (ex.: orientando verificar as configurações de som do sistema), e os demais recursos (bateria,
+  LED) continuam funcionando normalmente.
+- Falha ao aplicar mudança de volume ou de estado silenciado: a interface volta ao último estado
+  conhecido, exibe uma mensagem de erro acionável e não repete a escrita automaticamente.
 
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
 
 - **FR-001**: O sistema MUST exibir o volume atual do headset como porcentagem (0–100%).
-- **FR-002**: Usuários MUST poder ajustar o volume em passos de 1%.
-- **FR-003**: Usuários MUST poder silenciar e reativar o áudio, e reativar MUST restaurar o
-  volume anterior.
-- **FR-004**: O sistema MUST refletir mudanças de volume feitas pela roda do headset ou por
-  outros programas.
-- **FR-005**: O controle de volume MUST ficar desabilitado quando o headset não estiver
-  conectado.
+- **FR-002**: Usuários MUST poder ajustar o volume em passos de 1%, com aplicação em tempo real
+  durante o arraste (limitada por frequência e sem fila de valores intermediários, garantindo
+  que o valor final ao soltar seja sempre aplicado).
+- **FR-003**: Usuários MUST poder silenciar e reativar o áudio usando o estado de mudo nativo do
+  sistema operacional, preservando o nível de volume para restaurá-lo ao reativar. Mover o
+  controle deslizante para qualquer valor maior que 0% enquanto silenciado MUST reativar o áudio
+  automaticamente no novo nível; ajustar o volume para 0% MUST NOT ativar o mudo automaticamente.
+- **FR-004**: O sistema MUST refletir mudanças de volume e de estado silenciado feitas pela roda
+  do headset ou por outros programas (como o mixer do sistema).
+- **FR-005**: O controle de volume MUST ficar habilitado somente quando o estado de conexão
+  (feature 001) for "Conectado" e o dispositivo de áudio do HyperX Cloud Flight estiver
+  disponível no sistema operacional; em qualquer outro estado ("Headset desligado/fora de
+  alcance", "Headset não encontrado", "Sem permissão", "Ocupado" ou saída de áudio desabilitada
+  no sistema), o controle MUST ficar desabilitado.
 - **FR-006**: O sistema MUST alterar apenas o volume do HyperX Cloud Flight, nunca o de outros
   dispositivos de áudio.
 - **FR-007**: Alterar o volume MUST ser sempre uma ação explícita do usuário; o aplicativo
   MUST NOT mudar o volume sozinho ao abrir.
+- **FR-008**: Quando a saída de áudio do headset estiver indisponível no sistema operacional, o
+  sistema MUST desabilitar apenas o controle de volume com uma mensagem acionável, mantendo os
+  demais controles funcionando. Em caso de falha ao aplicar uma mudança de volume ou de mudo, o
+  sistema MUST manter/reverter para o último estado conhecido, exibir uma mensagem de erro
+  acionável e MUST NOT repetir a escrita automaticamente.
 
 ### Key Entities
 
-- **Estado de Volume**: nível (0–100%), silenciado (sim/não) e último nível antes de silenciar.
+- **Estado de Volume**: nível (0–100%) e silenciado (sim/não), sincronizados diretamente com o
+  nível e o estado de mudo nativos do dispositivo de áudio do headset no sistema operacional (o
+  nível permanece preservado enquanto silenciado).
 
 ## Success Criteria *(mandatory)*
 
