@@ -12,7 +12,8 @@
 use std::time::{Duration, Instant};
 
 use hxcf_nucleo::{
-    ConfigMonitor, EstadoConexao, EventoConexao, Monitor, Transporte, TransporteHidapi,
+    ConfigMonitor, ControleAudio, ControleAudioSistema, EstadoConexao, EventoConexao, Monitor,
+    Transporte, TransporteHidapi,
 };
 
 #[test]
@@ -202,4 +203,21 @@ fn sonda_colecao_ff90_do_receptor_novo() {
         }
     }
     println!("{recebidos} relatório(s) em 2 s");
+}
+
+/// Feature 003: lê o volume e o estado de mudo do HyperX Cloud Flight no SO (somente leitura;
+/// não altera o volume do usuário).
+#[test]
+#[ignore = "exige o receptor, o headset ligado e a saída de áudio ativa no SO"]
+fn leitura_de_volume_do_sistema_operacional() {
+    let mut audio = ControleAudioSistema::novo().expect("falha ao iniciar subsistema de áudio");
+    let estado = audio
+        .ler()
+        .expect("saída de áudio do HyperX Cloud Flight não encontrada ou indisponível");
+    println!(
+        "volume atual: {}%, silenciado: {}",
+        estado.nivel.valor(),
+        estado.silenciado
+    );
+    assert!(estado.nivel.valor() <= 100);
 }
