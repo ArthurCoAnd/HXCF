@@ -1,12 +1,13 @@
 # HXCF
 
 HyperX Cloud Flight App: um aplicativo de bandeja para Windows e Linux que mostra o estado do
-headset **HyperX Cloud Flight**: conexão e bateria (e, nas próximas versões, volume, LED e scroll).
+headset **HyperX Cloud Flight**: conexão, bateria e volume (e, nas próximas versões, LED e scroll).
 
 Nesta versão ele detecta o receptor USB e mostra um de cinco estados: **Conectado**, **Headset
 desligado ou fora de alcance**, **Headset não encontrado**, **Sem permissão** e **Em uso por
-outro programa**. Conectado, mostra também o nível de bateria (veja [Bateria](#bateria)).
-Nenhuma configuração do headset é alterada.
+outro programa**. Conectado, mostra também o nível de bateria (veja [Bateria](#bateria)) e
+permite ajustar o volume e silenciar o áudio do headset (veja [Volume](#volume)).
+Nenhuma configuração de firmware do headset é alterada.
 
 ## Modelos suportados
 
@@ -24,8 +25,8 @@ Pré-requisitos:
 - Rust `stable` (via [rustup](https://rustup.rs)).
 - **Windows:** Visual Studio Build Tools com a carga de trabalho C++. Não precisa de
   administrador nem de drivers extras para usar o aplicativo.
-- **Linux:** `libudev-dev`, `libgtk-3-dev`, `libxdo-dev` e `libayatana-appindicator3-dev`
-  (nomes do Debian/Ubuntu).
+- **Linux:** `libudev-dev`, `libgtk-3-dev`, `libxdo-dev`, `libayatana-appindicator3-dev` e
+  `libpulse-dev` (nomes do Debian/Ubuntu).
 
 ```sh
 cargo run -p hxcf-aplicativo --release
@@ -90,6 +91,18 @@ Ficam em `preferencias.conf` (uma `chave=valor` por linha, valores `sim`/`nao`):
 |---|---|---|
 | `aviso_bateria_baixa` | `sim` | Notificação de bateria baixa (também pela janela) |
 | `carga_completa_experimental` | `nao` | **Experimental:** mostra "Carga completa" no fim da carga. Ainda não verificado em hardware; vale a partir do próximo início do app |
+
+## Volume
+
+- Quando o headset está **Conectado** e a saída de áudio está disponível no sistema, a janela
+  permite ajustar o volume do HyperX Cloud Flight (0–100%, em passos de 1%) e silenciar/reativar
+  o áudio.
+- O controle atua diretamente sobre o mixer de áudio nativo do sistema (Core Audio no Windows;
+  PipeWire ou PulseAudio no Linux), identificado exclusivamente pelo VID/PID do Cloud Flight, sem
+  alterar outros dispositivos de áudio nem o dispositivo padrão.
+- Mudanças feitas pela roda física do headset ou pelo mixer do sistema são refletidas
+  automaticamente na janela.
+- O aplicativo nunca altera o volume sozinho ao abrir.
 
 ## Privacidade
 
