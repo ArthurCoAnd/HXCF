@@ -9,10 +9,13 @@ pub const VERMELHO_700: Color32 = Color32::from_rgb(0xD3, 0x2F, 0x2F);
 pub const VERMELHO_500: Color32 = Color32::from_rgb(0xF4, 0x43, 0x36);
 /// Brilho do anel, a 30% (DESIGN.md §6.3).
 pub const BRILHO_ANEL: Color32 = alfa(0xFF, 0x52, 0x52, 77);
+/// Realce de foco acessível (DESIGN.md §8).
+pub const VERMELHO_A200: Color32 = Color32::from_rgb(0xFF, 0x52, 0x52);
 /// Alerta crítico: bateria ≤ 5%.
 pub const VERMELHO_A400: Color32 = Color32::from_rgb(0xFF, 0x17, 0x44);
 
 pub const RAIO_CARTAO: u8 = 20;
+pub const RAIO_CONTROLE: u8 = 12;
 pub const RAIO_CHIP: u8 = 255;
 pub const ESPACO_2: i8 = 8;
 pub const ESPACO_3: i8 = 12;
@@ -30,6 +33,14 @@ pub const TEXTO_DESTAQUE: f32 = 48.0;
 
 pub const DIAMETRO_ANEL: f32 = 150.0;
 pub const ESPESSURA_ANEL: f32 = 8.0;
+
+pub const ALTURA_TRILHA_VOLUME: f32 = 6.0;
+pub const DIAMETRO_ALCA_VOLUME: f32 = 20.0;
+pub const OPACIDADE_DESABILITADO: f32 = 0.40;
+pub const LARGURA_VALOR_VOLUME: f32 = 44.0;
+pub const TAMANHO_BOTAO_MUDO: f32 = 40.0;
+pub const ESPESSURA_FOCO: f32 = 2.0;
+pub const AFASTAMENTO_FOCO: f32 = 2.0;
 
 pub const LARGURA_JANELA: f32 = 380.0;
 pub const ALTURA_MINIMA_JANELA: f32 = 560.0;

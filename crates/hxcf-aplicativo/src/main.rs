@@ -15,7 +15,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use hxcf_nucleo::{ConfigMonitor, EventoConexao, Monitor, Retrato, TransporteHidapi};
+use hxcf_nucleo::{
+    ConfigMonitor, ControleAudioSistema, ControleMonitorVolume, EstadoConexao, EstadoVolume,
+    EventoAudio, EventoConexao, Monitor, MonitorVolume, Retrato, TransporteHidapi,
+};
 
 use crate::aviso_bateria::AvisoBateria;
 use crate::preferencias::Preferencias;
@@ -28,6 +31,9 @@ pub struct Estado {
     pub retrato: Option<Retrato>,
     pub aviso: Option<(&'static str, Instant)>,
     pub erro_inicial: Option<&'static str>,
+    pub volume: Option<EstadoVolume>,
+    pub audio_indisponivel: bool,
+    pub erro_audio: Option<(&'static str, Instant)>,
     /// Lidas ao iniciar; a janela altera `aviso_bateria_baixa`.
     pub preferencias: Preferencias,
     /// A última notificação de bateria baixa falhou (não é repetida).
@@ -63,7 +69,11 @@ impl Compartilhado {
 }
 
 /// Repassa os eventos do monitor para o estado compartilhado.
-fn repassar(monitor: Monitor, compartilhado: Arc<Compartilhado>) {
+fn repassar(
+    monitor: Monitor,
+    controle_volume: Option<ControleMonitorVolume>,
+    compartilhado: Arc<Compartilhado>,
+) {
     thread::spawn(move || {
         // Aqui, e não na janela, para avisar mesmo com a janela escondida (research R9).
         let mut aviso_bateria = AvisoBateria::novo();
@@ -73,6 +83,9 @@ fn repassar(monitor: Monitor, compartilhado: Arc<Compartilhado>) {
                 let mut e = compartilhado.estado();
                 match evento {
                     EventoConexao::Estado(r) => {
+                        if let Some(cv) = &controle_volume {
+                            cv.atualizar_conexao(matches!(r.estado, EstadoConexao::Conectado(_)));
+                        }
                         let ligado = e.preferencias.aviso_bateria_baixa;
                         if aviso_bateria.observar(r.bateria.as_ref(), ligado) {
                             notificar = r.bateria.and_then(|b| b.nivel).map(|n| n.valor());
@@ -101,6 +114,38 @@ fn repassar(monitor: Monitor, compartilhado: Arc<Compartilhado>) {
     });
 }
 
+fn repassar_audio(monitor_volume: MonitorVolume, compartilhado: Arc<Compartilhado>) {
+    thread::spawn(move || {
+        for evento in monitor_volume.eventos() {
+            {
+                let mut e = compartilhado.estado();
+                match evento {
+                    EventoAudio::Atualizado(estado) => {
+                        e.volume = Some(estado);
+                        e.audio_indisponivel = false;
+                        e.erro_audio = None;
+                    }
+                    EventoAudio::Indisponivel => {
+                        e.volume = None;
+                        e.audio_indisponivel = true;
+                        e.erro_audio = None;
+                    }
+                    EventoAudio::Desabilitado => {
+                        e.volume = None;
+                        e.audio_indisponivel = false;
+                        e.erro_audio = None;
+                    }
+                    EventoAudio::Erro(erro) => {
+                        e.erro_audio = Some((mensagens::texto_erro_audio(&erro), Instant::now()));
+                    }
+                }
+                e.versao += 1;
+            }
+            compartilhado.acordar();
+        }
+    });
+}
+
 fn main() -> eframe::Result {
     let na_bandeja = std::env::args().any(|a| a == inicio_automatico::ARGUMENTO_BANDEJA);
     let compartilhado = Arc::new(Compartilhado::default());
@@ -114,8 +159,25 @@ fn main() -> eframe::Result {
         ..ConfigMonitor::default()
     };
 
+    let controle_volume = match ControleAudioSistema::novo() {
+        Ok(controle) => {
+            let mv = MonitorVolume::iniciar(controle);
+            let cv = mv.controle();
+            repassar_audio(mv, compartilhado.clone());
+            Some(cv)
+        }
+        Err(_) => {
+            compartilhado.estado().audio_indisponivel = true;
+            None
+        }
+    };
+
     match TransporteHidapi::novo() {
-        Ok(t) => repassar(Monitor::iniciar(t, config), compartilhado.clone()),
+        Ok(t) => repassar(
+            Monitor::iniciar(t, config),
+            controle_volume.clone(),
+            compartilhado.clone(),
+        ),
         Err(_) => compartilhado.estado().erro_inicial = Some(mensagens::FALHA_INICIAR_HID),
     }
 
@@ -141,7 +203,11 @@ fn main() -> eframe::Result {
                 s.visuals.selection.bg_fill = tema::VERMELHO_700;
                 s.visuals.selection.stroke.color = egui::Color32::WHITE;
             });
-            Ok(Box::new(janela::Janela::nova(compartilhado, bandeja)))
+            Ok(Box::new(janela::Janela::nova(
+                compartilhado,
+                bandeja,
+                controle_volume,
+            )))
         }),
     )
 }

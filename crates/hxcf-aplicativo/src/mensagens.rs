@@ -1,6 +1,6 @@
 //! Textos da interface (contracts/ui-mensagens.md). Toda mensagem de erro diz o que fazer (FR-007).
 
-use hxcf_nucleo::{Bateria, ErroDispositivo, EstadoCarga, EstadoConexao};
+use hxcf_nucleo::{Bateria, ErroAudio, ErroDispositivo, EstadoCarga, EstadoConexao, NivelVolume};
 
 /// Cor semântica do ponto do chip e do ícone da bandeja (DESIGN.md §6.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,6 +162,31 @@ pub fn texto_extras(receptores_extras: usize) -> Option<&'static str> {
     )
 }
 
+pub const TITULO_VOLUME: &str = "Volume";
+pub const TEXTO_SILENCIADO: &str = "Silenciado";
+pub const ACAO_SILENCIAR: &str = "Silenciar áudio";
+pub const ACAO_REATIVAR: &str = "Reativar áudio";
+pub const NOME_ACESSIVEL_SLIDER: &str = "Volume do headset";
+pub const AUDIO_INDISPONIVEL: &str = "Saída de áudio do headset indisponível — verifique se o HyperX Cloud Flight está habilitado nas configurações de som do sistema.";
+pub const FALHA_LER_VOLUME: &str =
+    "Não foi possível ler o volume do headset — verifique o serviço de áudio do sistema.";
+pub const FALHA_APLICAR_VOLUME: &str = "Não foi possível alterar o volume — verifique se o dispositivo de áudio está ativo nas configurações do sistema.";
+
+pub fn formatar_volume(nivel: Option<NivelVolume>) -> String {
+    match nivel {
+        Some(n) => format!("{}%", n.valor()),
+        None => "—".into(),
+    }
+}
+
+pub fn texto_erro_audio(erro: &ErroAudio) -> &'static str {
+    match erro {
+        ErroAudio::Indisponivel => AUDIO_INDISPONIVEL,
+        ErroAudio::FalhaLeitura(_) => FALHA_LER_VOLUME,
+        ErroAudio::FalhaEscrita(_) => FALHA_APLICAR_VOLUME,
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -236,6 +261,19 @@ mod testes {
         assert!(corpo_notificacao_bateria(15).contains("Conecte o cabo"));
         assert!(FALHA_NOTIFICACAO.contains("Verifique"));
         assert!(FALHA_SALVAR_PREFERENCIA.contains("Verifique"));
+    }
+
+    #[test]
+    fn textos_e_formatacao_de_volume_seguem_o_contrato() {
+        assert_eq!(formatar_volume(None), "—");
+        assert_eq!(formatar_volume(NivelVolume::novo(0)), "0%");
+        assert_eq!(formatar_volume(NivelVolume::novo(60)), "60%");
+        assert_eq!(formatar_volume(NivelVolume::novo(100)), "100%");
+
+        assert!(AUDIO_INDISPONIVEL.contains("verifique"));
+        assert!(texto_erro_audio(&ErroAudio::Indisponivel).contains("verifique"));
+        assert!(texto_erro_audio(&ErroAudio::FalhaLeitura("x".into())).contains("verifique"));
+        assert!(texto_erro_audio(&ErroAudio::FalhaEscrita("x".into())).contains("verifique"));
     }
 
     /// `Dispositivo` só é criado pelo núcleo; pega um do monitor simulado.
