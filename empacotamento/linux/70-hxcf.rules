@@ -1,0 +1,5 @@
+# Acesso ao receptor do HyperX Cloud Flight sem root, só para o usuário da sessão ativa.
+# Base: https://github.com/kondinskis/hyperx-cloud-flight (99-hyperx-cloud-flight.rules),
+# trocando MODE="0666" por TAG+="uaccess" (research R9).
+KERNEL=="hidraw*", ATTRS{idVendor}=="0951", ATTRS{idProduct}=="16c4", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0951", ATTRS{idProduct}=="1723", TAG+="uaccess"

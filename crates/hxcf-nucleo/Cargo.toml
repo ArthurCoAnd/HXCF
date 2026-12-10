@@ -1,0 +1,19 @@
+[package]
+name = "hxcf-nucleo"
+description = "Comunicação com o headset HyperX Cloud Flight (sem UI)"
+version.workspace = true
+edition.workspace = true
+
+[features]
+# Expõe o transporte simulado para testes de integração e de outras crates.
+simulado = []
+
+[dependencies]
+hidapi = { version = "2.6", default-features = false, features = ["linux-static-hidraw", "windows-native"] }
+thiserror = "2"
+
+[dev-dependencies]
+hxcf-nucleo = { path = ".", features = ["simulado"] }
+
+[lints]
+workspace = true

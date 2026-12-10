@@ -1,0 +1,26 @@
+[package]
+name = "hxcf-aplicativo"
+description = "Aplicativo de bandeja + janela do HXCF"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+hxcf-nucleo = { path = "../hxcf-nucleo" }
+eframe = "0.38"
+tray-icon = "0.28"
+thiserror = "2"
+# Notificação nativa de bateria baixa (research R7). Feature "z": D-Bus em Rust puro no Linux, sem pacote apt.
+notify-rust = { version = "4", default-features = false, features = ["z"] }
+
+[dev-dependencies]
+hxcf-nucleo = { path = "../hxcf-nucleo", features = ["simulado"] }
+
+# Mesmas versões usadas pelo tray-icon, para não duplicar as bibliotecas de plataforma.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+
+[lints]
+workspace = true
