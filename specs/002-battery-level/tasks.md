@@ -130,7 +130,7 @@ compartilhados e ficam na Phase 2.
 
 - [X] T033 [P] Atualizar `README.md`: seção de bateria (o que é mostrado, intervalo de 5 s), aviso de bateria baixa e onde fica `preferencias.conf`, a flag `carga_completa_experimental=sim` marcada como experimental, e os pré-requisitos de notificação (serviço de notificações no Linux, notificações ativadas no Windows)
 - [X] T034 [P] Auditoria do Princípio III em `crates/hxcf-nucleo/src/`: a única escrita continua sendo `CONSULTA_STATUS`, no máximo uma por ciclo, nenhuma após falha; nenhum `unwrap`/`expect` fora de testes; bytes e milivolts não aparecem na API pública (comparar com `specs/002-battery-level/contracts/core-api.md`)
-- [ ] T035 Rodar `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test --workspace` em Windows e Linux (CI) e corrigir o que falhar _(Windows: fmt, clippy e test ok. Linux: pendente no CI.)_
+- [X] T035 Rodar `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` e `cargo test --workspace` em Windows e Linux (CI) e corrigir o que falhar _(Windows e Linux via Docker `rust:latest` / `rustc 1.100.1`: fmt, clippy e 54 testes ok, 6 ignorados.)_
 - [ ] T036 Executar o roteiro manual M1–M10 de `specs/002-battery-level/quickstart.md` em Windows e Linux e registrar na descrição do PR os resultados de M3, M4, M6, M7b e M10; atualizar `specs/002-battery-level/research.md` (R3, R4, R7) com o que foi observado, fechando ou reabrindo as **Inferências** _(Windows, PID `0x1723`, 2026-12-09: M1 ok, o cartão mostra 91% (bytes `0F 6D` = 3949 mV) e Conectado em 746 ms. Caixa de aviso grava `sim`/`nao` em `preferencias.conf`, parte de M8. Pendentes: M2–M7b, o reinício de M8, M9 e M10 no Windows; tudo no Linux.)_
 
 ---
