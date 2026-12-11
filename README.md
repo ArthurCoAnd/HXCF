@@ -91,6 +91,8 @@ Ficam em `preferencias.conf` (uma `chave=valor` por linha, valores `sim`/`nao`):
 |---|---|---|
 | `aviso_bateria_baixa` | `sim` | Notificação de bateria baixa (também pela janela) |
 | `carga_completa_experimental` | `nao` | **Experimental:** mostra "Carga completa" no fim da carga. Ainda não verificado em hardware; vale a partir do próximo início do app |
+| `scroll_experimental` | `nao` | **Experimental:** exibe o cartão **Scroll** para habilitar/desabilitar a roda de volume |
+| `scroll_desabilitado` | `nao` | Mantém a escolha de bloqueio da roda entre sessões (preservada ao desativar `scroll_experimental`) |
 
 ## Volume
 
@@ -103,6 +105,20 @@ Ficam em `preferencias.conf` (uma `chave=valor` por linha, valores `sim`/`nao`):
 - Mudanças feitas pela roda física do headset ou pelo mixer do sistema são refletidas
   automaticamente na janela.
 - O aplicativo nunca altera o volume sozinho ao abrir.
+
+## Scroll (experimental)
+
+- Recurso experimental desligado por padrão; ative **Desabilitar roda de volume (experimental)**
+  nas configurações da janela para exibir o cartão **Scroll**.
+- **Linux (X11 e Wayland):** usa o modo alternativo (`Pelo aplicativo`), bloqueando
+  exclusivamente o dispositivo de entrada do Cloud Flight via `evdev` (`EVIOCGRAB`) sem afetar
+  teclado ou outros periféricos. Exige a regra `empacotamento/linux/70-hxcf.rules` instalada e
+  recarregada. O bloqueio continua ativo com a janela minimizada na bandeja e é liberado ao clicar
+  em **Sair** ou desativar a opção experimental.
+- **Windows:** usa o modo alternativo (`Pelo aplicativo`) via Raw Input (`WM_INPUT`) filtrado
+  exclusivamente para o Cloud Flight e reversão imediata pelo Core Audio, sem precisar de
+  administrador nem afetar teclas de volume do teclado (pode haver um breve salto audível de fração
+  de segundo antes da reversão).
 
 ## Privacidade
 
