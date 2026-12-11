@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use hxcf_nucleo::ControleMonitorScroll;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -29,7 +30,10 @@ fn icone(tom: Tom) -> Option<Icon> {
     Icon::from_rgba(rgba, LADO_ICONE, LADO_ICONE).ok()
 }
 
-fn construir(compartilhado: &Arc<Compartilhado>) -> Option<TrayIcon> {
+fn construir(
+    compartilhado: &Arc<Compartilhado>,
+    controle_scroll: &ControleMonitorScroll,
+) -> Option<TrayIcon> {
     let abrir = MenuItem::new("Abrir HXCF", true, None);
     let sair = MenuItem::new("Sair", true, None);
     let menu = Menu::new();
@@ -45,11 +49,12 @@ fn construir(compartilhado: &Arc<Compartilhado>) -> Option<TrayIcon> {
         }
     };
     let pedir_pelo_menu = pedir_janela.clone();
+    let controle_scroll = controle_scroll.clone();
     let _ = MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
         if e.id == id_abrir {
             pedir_pelo_menu();
         } else if e.id == id_sair {
-            // Nada a salvar: o monitor só lê e a opção de início vive no SO.
+            controle_scroll.encerrar();
             std::process::exit(0);
         }
     })));
@@ -102,8 +107,11 @@ impl Bandeja {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn criar(compartilhado: Arc<Compartilhado>) -> Option<Bandeja> {
-    construir(&compartilhado).map(|icone| Bandeja {
+pub fn criar(
+    compartilhado: Arc<Compartilhado>,
+    controle_scroll: ControleMonitorScroll,
+) -> Option<Bandeja> {
+    construir(&compartilhado, &controle_scroll).map(|icone| Bandeja {
         icone,
         versao: None,
     })
@@ -119,7 +127,10 @@ impl Bandeja {
 }
 
 #[cfg(target_os = "linux")]
-pub fn criar(compartilhado: Arc<Compartilhado>) -> Option<Bandeja> {
+pub fn criar(
+    compartilhado: Arc<Compartilhado>,
+    controle_scroll: ControleMonitorScroll,
+) -> Option<Bandeja> {
     use std::sync::mpsc;
     use std::time::Duration;
 
@@ -129,7 +140,7 @@ pub fn criar(compartilhado: Arc<Compartilhado>) -> Option<Bandeja> {
             let _ = pronto.send(false);
             return;
         }
-        let Some(icone_bandeja) = construir(&compartilhado) else {
+        let Some(icone_bandeja) = construir(&compartilhado, &controle_scroll) else {
             let _ = pronto.send(false);
             return;
         };

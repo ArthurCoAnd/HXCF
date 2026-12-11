@@ -1,6 +1,9 @@
 //! Textos da interface (contracts/ui-mensagens.md). Toda mensagem de erro diz o que fazer (FR-007).
 
-use hxcf_nucleo::{Bateria, ErroAudio, ErroDispositivo, EstadoCarga, EstadoConexao, NivelVolume};
+use hxcf_nucleo::{
+    Bateria, ErroAudio, ErroDispositivo, ErroScroll, EstadoCarga, EstadoConexao,
+    MotivoIndisponibilidadeScroll, NivelVolume,
+};
 
 /// Cor semântica do ponto do chip e do ícone da bandeja (DESIGN.md §6.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -187,6 +190,40 @@ pub fn texto_erro_audio(erro: &ErroAudio) -> &'static str {
     }
 }
 
+pub const TITULO_CONFIGURACOES: &str = "Configurações";
+pub const ROTULO_DESABILITAR_SCROLL: &str = "Desabilitar roda de volume";
+
+pub fn texto_indisponibilidade_scroll(motivo: MotivoIndisponibilidadeScroll) -> &'static str {
+    match motivo {
+        MotivoIndisponibilidadeScroll::PlataformaSemSuporte => {
+            "Indisponível no Windows sem privilégios de administrador — use o controle de volume do aplicativo."
+        }
+        MotivoIndisponibilidadeScroll::SemPermissao => {
+            "Sem permissão para bloquear a roda — atualize e recarregue a regra udev 70-hxcf.rules."
+        }
+        MotivoIndisponibilidadeScroll::DispositivoNaoEncontrado => {
+            "Controle de roda do headset não encontrado — reconecte o receptor USB."
+        }
+    }
+}
+
+pub fn texto_erro_scroll(erro: &ErroScroll) -> &'static str {
+    match erro {
+        ErroScroll::PlataformaSemSuporte => {
+            texto_indisponibilidade_scroll(MotivoIndisponibilidadeScroll::PlataformaSemSuporte)
+        }
+        ErroScroll::SemPermissao => {
+            texto_indisponibilidade_scroll(MotivoIndisponibilidadeScroll::SemPermissao)
+        }
+        ErroScroll::DispositivoNaoEncontrado => {
+            texto_indisponibilidade_scroll(MotivoIndisponibilidadeScroll::DispositivoNaoEncontrado)
+        }
+        ErroScroll::FalhaIo(_) => {
+            "Não foi possível alterar o bloqueio da roda — reconecte o receptor USB e tente novamente."
+        }
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -274,6 +311,19 @@ mod testes {
         assert!(texto_erro_audio(&ErroAudio::Indisponivel).contains("verifique"));
         assert!(texto_erro_audio(&ErroAudio::FalhaLeitura("x".into())).contains("verifique"));
         assert!(texto_erro_audio(&ErroAudio::FalhaEscrita("x".into())).contains("verifique"));
+    }
+
+    #[test]
+    fn textos_de_scroll_tem_acao_e_modo() {
+        assert!(
+            texto_indisponibilidade_scroll(MotivoIndisponibilidadeScroll::SemPermissao)
+                .contains("70-hxcf.rules")
+        );
+        assert!(
+            texto_indisponibilidade_scroll(MotivoIndisponibilidadeScroll::PlataformaSemSuporte)
+                .contains("Windows")
+        );
+        assert!(texto_erro_scroll(&ErroScroll::FalhaIo("x".into())).contains("reconecte"));
     }
 
     /// `Dispositivo` só é criado pelo núcleo; pega um do monitor simulado.

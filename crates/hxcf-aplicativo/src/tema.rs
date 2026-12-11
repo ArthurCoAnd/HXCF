@@ -23,7 +23,6 @@ pub const ESPACO_4: i8 = 16;
 pub const MARGEM_JANELA: i8 = 24;
 pub const INTERVALO_CARTOES: f32 = 16.0;
 
-pub const TEXTO_TITULO: f32 = 20.0;
 pub const TEXTO_SUBTITULO: f32 = 15.0;
 pub const TEXTO_CORPO: f32 = 14.0;
 pub const TEXTO_ROTULO: f32 = 13.0;
@@ -42,8 +41,8 @@ pub const TAMANHO_BOTAO_MUDO: f32 = 40.0;
 pub const ESPESSURA_FOCO: f32 = 2.0;
 pub const AFASTAMENTO_FOCO: f32 = 2.0;
 
-pub const LARGURA_JANELA: f32 = 380.0;
-pub const ALTURA_MINIMA_JANELA: f32 = 560.0;
+pub const LARGURA_JANELA: f32 = 704.0;
+pub const ALTURA_JANELA: f32 = 476.0;
 
 /// Cores com alfa já pré-multiplicado (`Color32` só aceita assim em `const`).
 const fn alfa(r: u8, g: u8, b: u8, a: u8) -> Color32 {

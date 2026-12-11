@@ -5,10 +5,11 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Frame, Key, Layout, Margin, Mesh, Pos2, Rect, RichText,
-    ScrollArea, Sense, Shadow, Stroke, Ui, ViewportCommand,
+    Sense, Shadow, Stroke, Ui, ViewportCommand,
 };
 use hxcf_nucleo::{
-    ControladorArraste, ControleMonitorVolume, EstadoConexao, EstadoVolume, NivelVolume,
+    ControladorArraste, ControleMonitorScroll, ControleMonitorVolume, EstadoConexao, EstadoVolume,
+    MotivoIndisponibilidadeScroll, NivelVolume,
 };
 
 use crate::Compartilhado;
@@ -28,6 +29,7 @@ pub struct Janela {
     compartilhado: Arc<Compartilhado>,
     bandeja: Option<Bandeja>,
     controle_volume: Option<ControleMonitorVolume>,
+    controle_scroll: ControleMonitorScroll,
     controlador_arraste: ControladorArraste,
     arrastando_volume: Option<NivelVolume>,
     inicio: Option<InicioAutomatico>,
@@ -41,6 +43,7 @@ impl Janela {
         compartilhado: Arc<Compartilhado>,
         bandeja: Option<Bandeja>,
         controle_volume: Option<ControleMonitorVolume>,
+        controle_scroll: ControleMonitorScroll,
     ) -> Self {
         let inicio = InicioAutomatico::do_usuario();
         let inicio_ativado = inicio.as_ref().is_some_and(InicioAutomatico::ativado);
@@ -48,6 +51,7 @@ impl Janela {
             compartilhado,
             bandeja,
             controle_volume,
+            controle_scroll,
             controlador_arraste: ControladorArraste::default(),
             arrastando_volume: None,
             inicio,
@@ -82,6 +86,17 @@ impl Janela {
         if gravou {
             self.compartilhado.estado().preferencias = novas;
         }
+    }
+
+    fn alternar_scroll_desabilitado(&mut self, desabilitar: bool) {
+        let mut novas = self.compartilhado.estado().preferencias;
+        novas.scroll_desabilitado = desabilitar;
+        let gravou = preferencias::diretorio_do_usuario().is_some_and(|d| novas.gravar(&d).is_ok());
+        self.erro_preferencia = (!gravou).then_some(FALHA_SALVAR_PREFERENCIA);
+        if gravou {
+            self.compartilhado.estado().preferencias = novas;
+        }
+        self.controle_scroll.definir_desabilitado(desabilitar);
     }
 
     fn cartao_volume(
@@ -431,10 +446,14 @@ impl eframe::App for Janela {
             aviso,
             erro_inicial,
             aviso_bateria_ligado,
+            scroll_desabilitado_pref,
             falha_notificacao,
             estado_volume,
             audio_indisponivel,
             erro_audio,
+            estado_scroll,
+            scroll_indisponivel,
+            erro_scroll,
         ) = {
             let e = self.compartilhado.estado();
             let aviso = e
@@ -445,15 +464,23 @@ impl eframe::App for Janela {
                 .erro_audio
                 .filter(|(_, quando)| quando.elapsed() < DURACAO_AVISO)
                 .map(|(texto, quando)| (texto, DURACAO_AVISO.saturating_sub(quando.elapsed())));
+            let erro_scroll = e
+                .erro_scroll
+                .filter(|(_, quando)| quando.elapsed() < DURACAO_AVISO)
+                .map(|(texto, quando)| (texto, DURACAO_AVISO.saturating_sub(quando.elapsed())));
             (
                 e.retrato.clone(),
                 aviso,
                 e.erro_inicial,
                 e.preferencias.aviso_bateria_baixa,
+                e.preferencias.scroll_desabilitado,
                 e.falha_notificacao,
                 e.volume,
                 e.audio_indisponivel,
                 erro_audio,
+                e.scroll,
+                e.scroll_indisponivel,
+                erro_scroll,
             )
         };
         let conectado = retrato
@@ -467,22 +494,28 @@ impl eframe::App for Janela {
         if let Some((_, resta)) = erro_audio {
             ui.ctx().request_repaint_after(resta);
         }
+        if let Some((_, resta)) = erro_scroll {
+            ui.ctx().request_repaint_after(resta);
+        }
         let a = mensagens::apresentar(retrato.as_ref().map(|r| &r.estado));
 
         pintar_fundo(ui, p);
         Frame::NONE
             .inner_margin(Margin::same(tema::MARGEM_JANELA))
             .show(ui, |ui| {
-                ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(texto("HXCF", tema::TEXTO_TITULO, p.texto).strong());
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                chip(ui, p, a.chip, p.cor(a.tom));
-                            });
-                        });
-                        ui.add_space(tema::INTERVALO_CARTOES);
+                ui.horizontal(|ui| {
+                    logo_hxcf(ui, 28.0);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        chip(ui, p, a.chip, p.cor(a.tom));
+                    });
+                });
+                ui.add_space(tema::INTERVALO_CARTOES);
+
+                let largura_coluna = (ui.available_width() - tema::INTERVALO_CARTOES) / 2.0;
+                ui.horizontal_top(|ui| {
+                    // Coluna esquerda: Conexão, Volume e Configurações.
+                    ui.vertical(|ui| {
+                        ui.set_width(largura_coluna);
 
                         cartao(ui, p, |ui| {
                             ui.label(texto("Conexão", tema::TEXTO_SUBTITULO, p.texto).strong());
@@ -502,6 +535,82 @@ impl eframe::App for Janela {
                             }
                         });
                         ui.add_space(tema::INTERVALO_CARTOES);
+
+                        self.cartao_volume(
+                            ui,
+                            p,
+                            conectado,
+                            estado_volume,
+                            audio_indisponivel,
+                            erro_audio.map(|(t, _)| t),
+                        );
+                        ui.add_space(tema::INTERVALO_CARTOES);
+
+                        cartao(ui, p, |ui| {
+                            ui.label(
+                                texto(
+                                    mensagens::TITULO_CONFIGURACOES,
+                                    tema::TEXTO_SUBTITULO,
+                                    p.texto,
+                                )
+                                .strong(),
+                            );
+                            ui.add_space(f32::from(tema::ESPACO_2));
+                            if self.inicio.is_some() {
+                                let mut marcado = self.inicio_ativado;
+                                let rotulo =
+                                    texto("Iniciar com o sistema", tema::TEXTO_ROTULO, p.texto);
+                                if ui.checkbox(&mut marcado, rotulo).changed() {
+                                    self.alternar_inicio(marcado);
+                                }
+                                if let Some(erro) = self.erro_inicio {
+                                    ui.label(texto(erro, tema::TEXTO_LEGENDA, p.erro));
+                                }
+                                ui.add_space(f32::from(tema::ESPACO_2));
+                            }
+                            let scroll_habilitado = conectado && scroll_indisponivel.is_none();
+                            let mut marcado = if scroll_habilitado {
+                                estado_scroll.map_or(scroll_desabilitado_pref, |s| s.desabilitado)
+                            } else {
+                                scroll_desabilitado_pref
+                            };
+                            ui.add_enabled_ui(scroll_habilitado, |ui| {
+                                let cor = if scroll_habilitado {
+                                    p.texto
+                                } else {
+                                    p.texto_desabilitado
+                                };
+                                let rotulo = texto(
+                                    mensagens::ROTULO_DESABILITAR_SCROLL,
+                                    tema::TEXTO_ROTULO,
+                                    cor,
+                                );
+                                if ui.checkbox(&mut marcado, rotulo).changed() {
+                                    self.alternar_scroll_desabilitado(marcado);
+                                }
+                            });
+                            if conectado && let Some(motivo) = scroll_indisponivel {
+                                let cor = match motivo {
+                                    MotivoIndisponibilidadeScroll::SemPermissao => p.erro,
+                                    _ => p.aviso,
+                                };
+                                ui.label(texto(
+                                    mensagens::texto_indisponibilidade_scroll(motivo),
+                                    tema::TEXTO_LEGENDA,
+                                    cor,
+                                ));
+                            }
+                            if let Some((erro, _)) = erro_scroll {
+                                ui.label(texto(erro, tema::TEXTO_LEGENDA, p.erro));
+                            }
+                        });
+                    });
+
+                    ui.add_space(tema::INTERVALO_CARTOES);
+
+                    // Coluna direita: Bateria.
+                    ui.vertical(|ui| {
+                        ui.set_width(largura_coluna);
 
                         cartao(ui, p, |ui| {
                             ui.label(texto("Bateria", tema::TEXTO_SUBTITULO, p.texto).strong());
@@ -550,38 +659,225 @@ impl eframe::App for Janela {
                                 ui.label(texto(erro, tema::TEXTO_LEGENDA, p.erro));
                             }
                         });
-                        ui.add_space(tema::INTERVALO_CARTOES);
-
-                        self.cartao_volume(
-                            ui,
-                            p,
-                            conectado,
-                            estado_volume,
-                            audio_indisponivel,
-                            erro_audio.map(|(t, _)| t),
-                        );
-                        ui.add_space(tema::INTERVALO_CARTOES);
-
-                        if self.inicio.is_some() {
-                            cartao(ui, p, |ui| {
-                                let mut marcado = self.inicio_ativado;
-                                let rotulo =
-                                    texto("Iniciar com o sistema", tema::TEXTO_ROTULO, p.texto);
-                                if ui.checkbox(&mut marcado, rotulo).changed() {
-                                    self.alternar_inicio(marcado);
-                                }
-                                if let Some(erro) = self.erro_inicio {
-                                    ui.label(texto(erro, tema::TEXTO_LEGENDA, p.erro));
-                                }
-                            });
-                        }
                     });
+                });
             });
     }
 }
 
 fn texto(t: &str, tamanho: f32, cor: Color32) -> RichText {
     RichText::new(t).size(tamanho).color(cor)
+}
+
+/// Logo vetorial do HXCF (fiel a `assets/hxcf-logo.svg`, `viewBox 800x302`).
+fn logo_hxcf(ui: &mut Ui, altura: f32) {
+    let largura = altura * (800.0 / 302.0);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(largura, altura), Sense::hover());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "HXCF"));
+
+    let sx = rect.width() / 800.0;
+    let sy = rect.height() / 302.0;
+    let pt = |x: f32, y: f32| egui::pos2(rect.left() + x * sx, rect.top() + y * sy);
+    let cor = tema::VERMELHO_500;
+    let painter = ui.painter();
+
+    // H (hastes) + barras de C e F
+    let poligonos: [&[(f32, f32)]; 8] = [
+        &[
+            (108.0, 70.0),
+            (144.0, 70.0),
+            (112.08, 182.0),
+            (76.08, 182.0),
+        ],
+        &[
+            (232.0, 70.0),
+            (268.0, 70.0),
+            (254.59, 117.06),
+            (220.07, 111.87),
+        ],
+        &[(472.0, 70.0), (618.0, 70.0), (611.45, 93.0), (465.45, 93.0)],
+        &[
+            (472.0, 70.0),
+            (508.0, 70.0),
+            (476.08, 182.0),
+            (440.08, 182.0),
+        ],
+        &[
+            (446.63, 159.0),
+            (592.64, 159.0),
+            (586.08, 182.0),
+            (440.08, 182.0),
+        ],
+        &[(642.0, 70.0), (782.0, 70.0), (775.44, 93.0), (635.44, 93.0)],
+        &[
+            (642.0, 70.0),
+            (678.0, 70.0),
+            (646.08, 182.0),
+            (610.08, 182.0),
+        ],
+        &[
+            (675.89, 116.0),
+            (748.89, 116.0),
+            (742.9, 137.0),
+            (669.9, 137.0),
+        ],
+    ];
+    for pts in poligonos {
+        let pontos: Vec<Pos2> = pts.iter().map(|&(x, y)| pt(x, y)).collect();
+        painter.add(egui::Shape::convex_polygon(pontos, cor, Stroke::NONE));
+    }
+
+    // Travessa curva do H + perna direita inferior
+    let h_topo: Vec<Pos2> = (0..=16)
+        .map(|i| {
+            let t = i as f32 / 16.0;
+            let p = quad((141.34, 117.92), (187.98, 124.25), (247.18, 143.06), t);
+            pt(p.0, p.1)
+        })
+        .collect();
+    let h_base: Vec<Pos2> = (0..=16)
+        .map(|i| {
+            let t = i as f32 / 16.0;
+            pt(132.2 + (209.2 - 132.2) * t, 150.0)
+        })
+        .collect();
+    pintar_faixa(painter, &h_topo, &h_base, cor);
+    painter.add(egui::Shape::convex_polygon(
+        vec![
+            pt(209.2, 150.0),
+            pt(247.18, 143.06),
+            pt(236.08, 182.0),
+            pt(200.08, 182.0),
+        ],
+        cor,
+        Stroke::NONE,
+    ));
+
+    // Traço 1 do X
+    let x1_sup: Vec<Pos2> = (0..=24)
+        .map(|i| {
+            let p = cubica(
+                (142.0, 106.0),
+                (224.0, 99.0),
+                (318.0, 116.0),
+                (394.0, 170.0),
+                i as f32 / 24.0,
+            );
+            pt(p.0, p.1)
+        })
+        .chain((1..=16).map(|i| {
+            let p = cubica(
+                (394.0, 170.0),
+                (438.0, 202.0),
+                (466.0, 237.0),
+                (484.0, 276.0),
+                i as f32 / 16.0,
+            );
+            pt(p.0, p.1)
+        }))
+        .collect();
+    let x1_inf: Vec<Pos2> = (0..=24)
+        .map(|i| {
+            let p = cubica(
+                (142.0, 106.0),
+                (218.0, 118.0),
+                (298.0, 138.0),
+                (374.0, 184.0),
+                i as f32 / 24.0,
+            );
+            pt(p.0, p.1)
+        })
+        .chain((1..=16).map(|i| {
+            let p = cubica(
+                (374.0, 184.0),
+                (422.0, 210.0),
+                (454.0, 240.0),
+                (484.0, 276.0),
+                i as f32 / 16.0,
+            );
+            pt(p.0, p.1)
+        }))
+        .collect();
+    pintar_faixa(painter, &x1_sup, &x1_inf, cor);
+
+    // Traço 2 do X
+    let x2_sup: Vec<Pos2> = (0..=24)
+        .map(|i| {
+            let p = cubica(
+                (18.0, 240.0),
+                (148.0, 240.0),
+                (268.0, 216.0),
+                (356.0, 160.0),
+                i as f32 / 24.0,
+            );
+            pt(p.0, p.1)
+        })
+        .chain((1..=16).map(|i| {
+            let p = cubica(
+                (356.0, 160.0),
+                (408.0, 127.0),
+                (442.0, 82.0),
+                (460.0, 26.0),
+                i as f32 / 16.0,
+            );
+            pt(p.0, p.1)
+        }))
+        .collect();
+    let x2_inf: Vec<Pos2> = (0..=24)
+        .map(|i| {
+            let p = cubica(
+                (18.0, 240.0),
+                (150.0, 264.0),
+                (286.0, 254.0),
+                (378.0, 188.0),
+                i as f32 / 24.0,
+            );
+            pt(p.0, p.1)
+        })
+        .chain((1..=16).map(|i| {
+            let p = cubica(
+                (378.0, 188.0),
+                (428.0, 147.0),
+                (456.0, 90.0),
+                (460.0, 26.0),
+                i as f32 / 16.0,
+            );
+            pt(p.0, p.1)
+        }))
+        .collect();
+    pintar_faixa(painter, &x2_sup, &x2_inf, cor);
+}
+
+fn quad(p0: (f32, f32), p1: (f32, f32), p2: (f32, f32), t: f32) -> (f32, f32) {
+    let u = 1.0 - t;
+    (
+        u * u * p0.0 + 2.0 * u * t * p1.0 + t * t * p2.0,
+        u * u * p0.1 + 2.0 * u * t * p1.1 + t * t * p2.1,
+    )
+}
+
+fn cubica(p0: (f32, f32), p1: (f32, f32), p2: (f32, f32), p3: (f32, f32), t: f32) -> (f32, f32) {
+    let u = 1.0 - t;
+    let uu = u * u;
+    let tt = t * t;
+    (
+        uu * u * p0.0 + 3.0 * uu * t * p1.0 + 3.0 * u * tt * p2.0 + tt * t * p3.0,
+        uu * u * p0.1 + 3.0 * uu * t * p1.1 + 3.0 * u * tt * p2.1 + tt * t * p3.1,
+    )
+}
+
+fn pintar_faixa(painter: &egui::Painter, sup: &[Pos2], inf: &[Pos2], cor: Color32) {
+    let mut malha = Mesh::default();
+    for (&a, &b) in sup.iter().zip(inf.iter()) {
+        malha.colored_vertex(a, cor);
+        malha.colored_vertex(b, cor);
+    }
+    for i in 0..sup.len().saturating_sub(1) as u32 {
+        let base = i * 2;
+        malha.add_triangle(base, base + 1, base + 2);
+        malha.add_triangle(base + 1, base + 3, base + 2);
+    }
+    painter.add(malha);
 }
 
 /// Cartão de vidro (DESIGN.md §3, com o preenchimento opaco do fallback).

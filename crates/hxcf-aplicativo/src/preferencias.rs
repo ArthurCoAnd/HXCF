@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 const ARQUIVO: &str = "preferencias.conf";
 const AVISO_BATERIA_BAIXA: &str = "aviso_bateria_baixa";
 const CARGA_COMPLETA_EXPERIMENTAL: &str = "carga_completa_experimental";
+const SCROLL_EXPERIMENTAL: &str = "scroll_experimental";
+const SCROLL_DESABILITADO: &str = "scroll_desabilitado";
 
 #[derive(Debug, thiserror::Error)]
 #[error("falha ao salvar as preferências: {0}")]
@@ -18,6 +20,10 @@ pub struct Preferencias {
     pub aviso_bateria_baixa: bool,
     /// "Carga completa" experimental (FR-003). Padrão: desligada; sem controle na UI.
     pub carga_completa_experimental: bool,
+    /// Funcionalidade experimental de desabilitar a roda de volume (FR-004). Padrão: desligada.
+    pub scroll_experimental: bool,
+    /// Preferência de bloqueio da roda de volume (FR-003, preservada ao desativar experimental).
+    pub scroll_desabilitado: bool,
 }
 
 impl Default for Preferencias {
@@ -25,6 +31,8 @@ impl Default for Preferencias {
         Self {
             aviso_bateria_baixa: true,
             carga_completa_experimental: false,
+            scroll_experimental: false,
+            scroll_desabilitado: false,
         }
     }
 }
@@ -63,6 +71,8 @@ impl Preferencias {
             match chave.trim() {
                 AVISO_BATERIA_BAIXA => p.aviso_bateria_baixa = valor,
                 CARGA_COMPLETA_EXPERIMENTAL => p.carga_completa_experimental = valor,
+                SCROLL_EXPERIMENTAL => p.scroll_experimental = valor,
+                SCROLL_DESABILITADO => p.scroll_desabilitado = valor,
                 _ => {}
             }
         }
@@ -75,9 +85,12 @@ impl Preferencias {
         std::fs::write(
             diretorio.join(ARQUIVO),
             format!(
-                "{AVISO_BATERIA_BAIXA}={}\n{CARGA_COMPLETA_EXPERIMENTAL}={}\n",
+                "{AVISO_BATERIA_BAIXA}={}\n{CARGA_COMPLETA_EXPERIMENTAL}={}\n\
+                 {SCROLL_EXPERIMENTAL}={}\n{SCROLL_DESABILITADO}={}\n",
                 sim_nao(self.aviso_bateria_baixa),
-                sim_nao(self.carga_completa_experimental)
+                sim_nao(self.carga_completa_experimental),
+                sim_nao(self.scroll_experimental),
+                sim_nao(self.scroll_desabilitado)
             ),
         )?;
         Ok(())
@@ -100,6 +113,8 @@ mod testes {
         assert_eq!(Preferencias::ler(&d), Preferencias::default());
         assert!(Preferencias::default().aviso_bateria_baixa);
         assert!(!Preferencias::default().carga_completa_experimental);
+        assert!(!Preferencias::default().scroll_experimental);
+        assert!(!Preferencias::default().scroll_desabilitado);
     }
 
     #[test]
@@ -124,9 +139,21 @@ mod testes {
         let p = Preferencias {
             aviso_bateria_baixa: false,
             carga_completa_experimental: true,
+            scroll_experimental: true,
+            scroll_desabilitado: true,
         };
         assert!(p.gravar(&d).is_ok());
         assert_eq!(Preferencias::ler(&d), p);
+
+        // Desativar a opção experimental preserva `scroll_desabilitado`.
+        let p_pausado = Preferencias {
+            scroll_experimental: false,
+            ..p
+        };
+        assert!(p_pausado.gravar(&d).is_ok());
+        let lido = Preferencias::ler(&d);
+        assert!(!lido.scroll_experimental);
+        assert!(lido.scroll_desabilitado);
         let _ = std::fs::remove_dir_all(d.parent().unwrap_or(&d));
     }
 }

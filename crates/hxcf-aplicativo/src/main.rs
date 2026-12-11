@@ -16,8 +16,10 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use hxcf_nucleo::{
-    ConfigMonitor, ControleAudioSistema, ControleMonitorVolume, EstadoConexao, EstadoVolume,
-    EventoAudio, EventoConexao, Monitor, MonitorVolume, Retrato, TransporteHidapi,
+    BloqueadorScrollSistema, ConfigMonitor, ControleAudioSistema, ControleMonitorScroll,
+    ControleMonitorVolume, EstadoConexao, EstadoScroll, EstadoVolume, EventoAudio, EventoConexao,
+    EventoScroll, Monitor, MonitorScroll, MonitorVolume, MotivoIndisponibilidadeScroll, Retrato,
+    TransporteHidapi,
 };
 
 use crate::aviso_bateria::AvisoBateria;
@@ -34,7 +36,10 @@ pub struct Estado {
     pub volume: Option<EstadoVolume>,
     pub audio_indisponivel: bool,
     pub erro_audio: Option<(&'static str, Instant)>,
-    /// Lidas ao iniciar; a janela altera `aviso_bateria_baixa`.
+    pub scroll: Option<EstadoScroll>,
+    pub scroll_indisponivel: Option<MotivoIndisponibilidadeScroll>,
+    pub erro_scroll: Option<(&'static str, Instant)>,
+    /// Lidas ao iniciar; a janela altera preferências locais.
     pub preferencias: Preferencias,
     /// A última notificação de bateria baixa falhou (não é repetida).
     pub falha_notificacao: bool,
@@ -72,6 +77,7 @@ impl Compartilhado {
 fn repassar(
     monitor: Monitor,
     controle_volume: Option<ControleMonitorVolume>,
+    controle_scroll: ControleMonitorScroll,
     compartilhado: Arc<Compartilhado>,
 ) {
     thread::spawn(move || {
@@ -83,9 +89,11 @@ fn repassar(
                 let mut e = compartilhado.estado();
                 match evento {
                     EventoConexao::Estado(r) => {
+                        let conectado = matches!(r.estado, EstadoConexao::Conectado(_));
                         if let Some(cv) = &controle_volume {
-                            cv.atualizar_conexao(matches!(r.estado, EstadoConexao::Conectado(_)));
+                            cv.atualizar_conexao(conectado);
                         }
+                        controle_scroll.atualizar_conexao(conectado);
                         let ligado = e.preferencias.aviso_bateria_baixa;
                         if aviso_bateria.observar(r.bateria.as_ref(), ligado) {
                             notificar = r.bateria.and_then(|b| b.nivel).map(|n| n.valor());
@@ -146,6 +154,38 @@ fn repassar_audio(monitor_volume: MonitorVolume, compartilhado: Arc<Compartilhad
     });
 }
 
+fn repassar_scroll(monitor_scroll: MonitorScroll, compartilhado: Arc<Compartilhado>) {
+    thread::spawn(move || {
+        for evento in monitor_scroll.eventos() {
+            {
+                let mut e = compartilhado.estado();
+                match evento {
+                    EventoScroll::Atualizado(estado) => {
+                        e.scroll = Some(estado);
+                        e.scroll_indisponivel = None;
+                        e.erro_scroll = None;
+                    }
+                    EventoScroll::Indisponivel(motivo) => {
+                        e.scroll = None;
+                        e.scroll_indisponivel = Some(motivo);
+                        e.erro_scroll = None;
+                    }
+                    EventoScroll::Desabilitado => {
+                        e.scroll = None;
+                        e.scroll_indisponivel = None;
+                        e.erro_scroll = None;
+                    }
+                    EventoScroll::Erro(erro) => {
+                        e.erro_scroll = Some((mensagens::texto_erro_scroll(&erro), Instant::now()));
+                    }
+                }
+                e.versao += 1;
+            }
+            compartilhado.acordar();
+        }
+    });
+}
+
 fn main() -> eframe::Result {
     let na_bandeja = std::env::args().any(|a| a == inicio_automatico::ARGUMENTO_BANDEJA);
     let compartilhado = Arc::new(Compartilhado::default());
@@ -172,24 +212,33 @@ fn main() -> eframe::Result {
         }
     };
 
+    let monitor_scroll = MonitorScroll::iniciar(
+        BloqueadorScrollSistema::novo(),
+        true,
+        preferencias.scroll_desabilitado,
+    );
+    let controle_scroll = monitor_scroll.controle();
+    repassar_scroll(monitor_scroll, compartilhado.clone());
+
     match TransporteHidapi::novo() {
         Ok(t) => repassar(
             Monitor::iniciar(t, config),
             controle_volume.clone(),
+            controle_scroll.clone(),
             compartilhado.clone(),
         ),
         Err(_) => compartilhado.estado().erro_inicial = Some(mensagens::FALHA_INICIAR_HID),
     }
 
-    let bandeja = bandeja::criar(compartilhado.clone());
+    let bandeja = bandeja::criar(compartilhado.clone(), controle_scroll.clone());
     // Sem bandeja, a janela é a única interface (research R11).
     let visivel = !(na_bandeja && bandeja.is_some());
     let opcoes = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("HXCF")
-            .with_inner_size([tema::LARGURA_JANELA, tema::ALTURA_MINIMA_JANELA])
-            .with_min_inner_size([tema::LARGURA_JANELA, tema::ALTURA_MINIMA_JANELA])
-            .with_max_inner_size([tema::LARGURA_JANELA, f32::INFINITY])
+            .with_inner_size([tema::LARGURA_JANELA, tema::ALTURA_JANELA])
+            .with_resizable(false)
+            .with_maximize_button(false)
             .with_visible(visivel),
         ..Default::default()
     };
@@ -207,6 +256,7 @@ fn main() -> eframe::Result {
                 compartilhado,
                 bandeja,
                 controle_volume,
+                controle_scroll,
             )))
         }),
     )
