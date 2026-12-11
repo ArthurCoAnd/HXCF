@@ -1,4 +1,4 @@
-# HXCF
+<img src="assets/hxcf-logo.svg" alt="HXCF" width="240">
 
 HyperX Cloud Flight App: um aplicativo de bandeja para Windows e Linux que mostra o estado do
 headset **HyperX Cloud Flight**: conexão, bateria e volume (e, nas próximas versões, scroll).
@@ -8,6 +8,8 @@ desligado ou fora de alcance**, **Headset não encontrado**, **Sem permissão** 
 outro programa**. Conectado, mostra também o nível de bateria (veja [Bateria](#bateria)) e
 permite ajustar o volume e silenciar o áudio do headset (veja [Volume](#volume)).
 Nenhuma configuração de firmware do headset é alterada.
+
+![Tela principal do HXCF](assets/captura-tela.jpg)
 
 ## Modelos suportados
 
