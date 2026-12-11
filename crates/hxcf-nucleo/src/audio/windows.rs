@@ -242,10 +242,18 @@ impl EstadoWindows {
     }
 
     fn aplicar_estado(&mut self, estado: EstadoVolume) -> Result<(), ErroAudio> {
+        self.aplicar_estado_com_contexto(estado, &CONTEXTO_EVENTO_HXCF)
+    }
+
+    fn aplicar_estado_com_contexto(
+        &mut self,
+        estado: EstadoVolume,
+        contexto: &GUID,
+    ) -> Result<(), ErroAudio> {
         let ep = self.garantir_endpoint()?;
         let resultado = unsafe {
-            ep.SetMasterVolumeLevelScalar(estado.nivel.fracao(), &CONTEXTO_EVENTO_HXCF)
-                .and_then(|()| ep.SetMute(estado.silenciado, &CONTEXTO_EVENTO_HXCF))
+            ep.SetMasterVolumeLevelScalar(estado.nivel.fracao(), contexto)
+                .and_then(|()| ep.SetMute(estado.silenciado, contexto))
         };
         if let Err(e) = resultado {
             self.limpar_endpoint();
@@ -338,6 +346,13 @@ impl ControleAudioSistema {
             self.estado = Some(EstadoWindows::iniciar()?);
         }
         self.estado.as_mut().ok_or(ErroAudio::Indisponivel)
+    }
+
+    /// Aplica o estado sem o GUID do aplicativo para que o `MonitorVolume` receba `OnNotify`
+    /// e sincronize a interface após a reversão do scroll.
+    pub(crate) fn aplicar_reversao(&mut self, estado: EstadoVolume) -> Result<(), ErroAudio> {
+        self.estado_mut()?
+            .aplicar_estado_com_contexto(estado, &GUID::zeroed())
     }
 }
 

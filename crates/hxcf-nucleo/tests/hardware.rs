@@ -12,8 +12,8 @@
 use std::time::{Duration, Instant};
 
 use hxcf_nucleo::{
-    ConfigMonitor, ControleAudio, ControleAudioSistema, EstadoConexao, EventoConexao, Monitor,
-    Transporte, TransporteHidapi,
+    BloqueadorScroll, BloqueadorScrollSistema, ConfigMonitor, ControleAudio, ControleAudioSistema,
+    EstadoConexao, EventoConexao, Monitor, Transporte, TransporteHidapi,
 };
 
 #[test]
@@ -220,4 +220,13 @@ fn leitura_de_volume_do_sistema_operacional() {
         estado.silenciado
     );
     assert!(estado.nivel.valor() <= 100);
+}
+
+/// Feature 005: verifica a disponibilidade do bloqueio de scroll no sistema operacional
+/// (somente leitura; não aplica grab nem altera o estado do sistema).
+#[test]
+#[ignore = "exige hardware/ambiente real para inspecionar disponibilidade do scroll"]
+fn disponibilidade_do_scroll_no_sistema_operacional() {
+    let disponibilidade = BloqueadorScrollSistema::novo().disponibilidade();
+    println!("disponibilidade do scroll: {disponibilidade:?}");
 }
